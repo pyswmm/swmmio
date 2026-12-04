@@ -2,6 +2,7 @@
 
 ### What's Changed
 * remove unecessary images2gif and vendor module [#164](https://github.com/pyswmm/swmmio/issues/164)
+* accept `pathlib.Path` as `in_file_path` as argument in `swmmio.Model` constructor [PR283](https://github.com/pyswmm/swmmio/pull/283)
 
 
 ## Version 0.8.7 (2026/11/10)
