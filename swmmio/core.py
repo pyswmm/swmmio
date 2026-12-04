@@ -1,5 +1,6 @@
 import glob
 import os
+from pathlib import Path
 from time import ctime
 
 import pandas as pd
@@ -104,7 +105,7 @@ class Model:
 
         Parameters
         ----------
-        in_file_path : str
+        in_file_path : str | pathlib.Path
             Path to local INP file or URL to remote INP file
         crs : str, optional
             String representation of a coordinate reference system, by default None
@@ -114,6 +115,10 @@ class Model:
 
         self.crs = None
         inp_path = None
+
+        # check if in_file_path is a Path object and convert to string
+        if isinstance(in_file_path, Path):
+            in_file_path = str(in_file_path)
 
         # if the input is a URL, download it to a temp location
         in_file_path = functions.check_if_url_and_download(in_file_path)
