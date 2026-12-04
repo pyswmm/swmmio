@@ -1,29 +1,35 @@
-#!/usr/bin/env python
-# coding:utf-8
-
-from time import ctime
-import os
 import glob
+import os
+from pathlib import Path
+from time import ctime
 
 import pandas as pd
 
-from swmmio.utils import spatial, functions
-from swmmio.utils.dataframes import dataframe_from_rpt, get_link_coords, \
-    create_dataframe_multi_index, get_inp_options_df, dataframe_from_inp
 import swmmio
-from swmmio.elements import ModelSection, Links, Nodes
-from swmmio.defs import INP_OBJECTS, INFILTRATION_COLS, RPT_OBJECTS, COMPOSITE_OBJECTS
-
-from swmmio.utils.functions import trim_section_to_nodes
-from swmmio.utils.text import get_inp_sections_details, get_rpt_sections_details, get_rpt_metadata
 import swmmio.utils.text
+from swmmio.defs import COMPOSITE_OBJECTS, INFILTRATION_COLS, INP_OBJECTS, RPT_OBJECTS
+from swmmio.elements import Links, ModelSection, Nodes
+from swmmio.utils import functions, spatial
+from swmmio.utils.dataframes import (
+    create_dataframe_multi_index,
+    dataframe_from_inp,
+    dataframe_from_rpt,
+    get_inp_options_df,
+    get_link_coords,
+)
+from swmmio.utils.functions import trim_section_to_nodes
+from swmmio.utils.text import (
+    get_inp_sections_details,
+    get_rpt_metadata,
+    get_rpt_sections_details,
+)
 
 pd.set_option('display.max_columns', 5)
 
 __all__ = ['Model', 'inp', 'rpt']
 
 
-class Model(object):
+class Model:
     """
     Class representing a complete SWMM model incorporating its INP and RPT
     files and data
@@ -99,7 +105,7 @@ class Model(object):
 
         Parameters
         ----------
-        in_file_path : str
+        in_file_path : str | pathlib.Path
             Path to local INP file or URL to remote INP file
         crs : str, optional
             String representation of a coordinate reference system, by default None
@@ -109,6 +115,10 @@ class Model(object):
 
         self.crs = None
         inp_path = None
+
+        # check if in_file_path is a Path object and convert to string
+        if isinstance(in_file_path, Path):
+            in_file_path = str(in_file_path)
 
         # if the input is a URL, download it to a temp location
         in_file_path = functions.check_if_url_and_download(in_file_path)
