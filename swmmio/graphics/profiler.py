@@ -133,7 +133,12 @@ def _add_link_plot(ax, us_x_position, ds_x_position, model, link_set, width=0, g
     nodes = model.nodes.dataframe
     links = model.links.dataframe
 
-    if model.inp.options.loc['LINK_OFFSETS','Value'] == "ELEVATION":
+    link_offsets = "DEPTH"
+    if 'LINK_OFFSETS' in model.inp.options.index:
+        offset_opt = model.inp.options.loc['LINK_OFFSETS', 'Value']
+        if pd.notna(offset_opt):
+            link_offsets = str(offset_opt).strip().upper()
+    if link_offsets == "ELEVATION":
         us_node_el, ds_node_el = 0.0, 0.0
     else:
         us_node_el = float(nodes.loc[us_node].InvertElev)
@@ -160,7 +165,7 @@ def _add_link_plot(ax, us_x_position, ds_x_position, model, link_set, width=0, g
     elif link_type == "ORIFICE":
         depth = float(links.loc[link_id].Geom1)
         us_link_offset = float(links.loc[link_id].CrestHeight)
-        ds_node_el = float(nodes.loc[us_node].InvertElev)  # Plot it flat
+        ds_node_el = us_node_el  # Plot it flat
         ds_link_offset = float(links.loc[link_id].CrestHeight)
 
         us_bot_x, us_bot_y = us_x_position + width, us_node_el + us_link_offset

@@ -80,7 +80,7 @@ def change_crs(series, in_crs, to_crs):
             # unpack the nested coords
             xs = [x for x, y in series]
             ys = [y for x, y in series]
-            return list(zip(transformer.transform(xs, ys)))
+            return list(zip(*transformer.transform(xs, ys)))
         else:
             return transformer.transform(*series)
 
@@ -291,8 +291,16 @@ def centroid_and_bbox_from_coords(coords):
     :return: boudning list of coordinates
     """
     if isinstance(coords, pd.Series):
-        # assume the series with coords format [(x1, y1), (x2, y2), ...]
-        coords = coords.to_list()[0]
+        # flatten all rows; elements may be [(x, y), ...] or (x, y)
+        flat_coords = []
+        for item in coords:
+            if item is None or len(item) == 0:
+                continue
+            if len(item) > 0 and isinstance(item[0], (list, tuple)):
+                flat_coords.extend(item)
+            else:
+                flat_coords.append(item)
+        coords = flat_coords
     elif isinstance(coords, pd.DataFrame):
         # assume dataframe with X, Y columns
         coords = list(zip(coords.X, coords.Y))

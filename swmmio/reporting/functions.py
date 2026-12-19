@@ -20,8 +20,8 @@ def conduits_cost_estimate(conduit_df, additional_costs=None):
             #assume triangular bottom sections (geom3) deepens the excavated box
             return (row.Geom1 + row.Geom3) * float(row.Geom2) * row.Barrels
         if row.Shape =='EGG':
-            #assume geom1 is the span
-            return row.Geom1*1.5 * row.Barrels
+            # EPA SWMM5 standard egg cross-section area (Geom1 is full height)
+            return 0.5105 * (row.Geom1 ** 2) * row.Barrels
 
     def get_unit_cost(row):
         cost_dict = {1.0:570,

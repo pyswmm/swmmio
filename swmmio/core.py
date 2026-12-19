@@ -177,7 +177,7 @@ class Model:
         # check if the rpt has ERRORS output from SWMM
         with open(self.rpt.path) as f:
             # jump to 500 bytes before the end of file
-            f.seek(self.rpt.file_size - 500)
+            f.seek(max(0, self.rpt.file_size - 500))
             for line in f:
                 spl = line.split()
                 if len(spl) > 0 and spl[0] == 'ERROR':
@@ -251,8 +251,17 @@ class Model:
         df = df.rename(index=str, columns={"InvertElev": "InletNodeInvert"})
         df = pd.merge(df, elevs, left_on='OutletNode', right_index=True, how='left')
         df = df.rename(index=str, columns={"InvertElev": "OutletNodeInvert"})
-        df['UpstreamInvert'] = df.InletNodeInvert + df.InOffset
-        df['DownstreamInvert'] = df.OutletNodeInvert + df.OutOffset
+        link_offsets = 'DEPTH'
+        if 'LINK_OFFSETS' in inp.options.index:
+            offset_opt = inp.options.loc['LINK_OFFSETS', 'Value']
+            if pd.notna(offset_opt):
+                link_offsets = str(offset_opt).strip().upper()
+        if link_offsets == 'ELEVATION':
+            df['UpstreamInvert'] = df.InOffset
+            df['DownstreamInvert'] = df.OutOffset
+        else:
+            df['UpstreamInvert'] = df.InletNodeInvert + df.InOffset
+            df['DownstreamInvert'] = df.OutletNodeInvert + df.OutOffset
         df['SlopeFtPerFt'] = (df.UpstreamInvert - df.DownstreamInvert) / df.Length
 
         df.InletNode = df.InletNode.astype(str)
@@ -1809,7 +1818,8 @@ def drop_invalid_model_elements(inp):
     juncs = dataframe_from_inp(inp.path, "[JUNCTIONS]").index.tolist()
     outfs = dataframe_from_inp(inp.path, "[OUTFALLS]").index.tolist()
     stors = dataframe_from_inp(inp.path, "[STORAGE]").index.tolist()
-    nids = juncs + outfs + stors
+    divs = dataframe_from_inp(inp.path, "[DIVIDERS]").index.tolist()
+    nids = juncs + outfs + stors + divs
 
     # drop links with bad refs to inlet/outlet nodes
     from swmmio.utils.functions import find_invalid_links
@@ -1820,13 +1830,19 @@ def drop_invalid_model_elements(inp):
 
     # drop other parts of bad links
     invalid_links = inv_conds + inv_pumps + inv_orifs + inv_weirs
-    inp.xsections = inp.xsections.loc[~inp.xsections.index.isin(invalid_links)]
+    if not inp.xsections.empty:
+        inp.xsections = inp.xsections.loc[~inp.xsections.index.isin(invalid_links)]
 
     # drop invalid subcats and their related components
-    invalid_subcats = inp.subcatchments.index[~inp.subcatchments['Outlet'].isin(nids)]
-    inp.subcatchments = inp.subcatchments.loc[~inp.subcatchments.index.isin(invalid_subcats)]
-    inp.subareas = inp.subareas.loc[~inp.subareas.index.isin(invalid_subcats)]
-    inp.infiltration = inp.infiltration.loc[~inp.infiltration.index.isin(invalid_subcats)]
+    if not inp.subcatchments.empty and 'Outlet' in inp.subcatchments.columns:
+        invalid_subcats = inp.subcatchments.index[~inp.subcatchments['Outlet'].isin(nids)]
+        inp.subcatchments = inp.subcatchments.loc[~inp.subcatchments.index.isin(invalid_subcats)]
+    else:
+        invalid_subcats = pd.Index([])
+    if not inp.subareas.empty:
+        inp.subareas = inp.subareas.loc[~inp.subareas.index.isin(invalid_subcats)]
+    if not inp.infiltration.empty:
+        inp.infiltration = inp.infiltration.loc[~inp.infiltration.index.isin(invalid_subcats)]
 
     return invalid_links, invalid_subcats
 

@@ -2,6 +2,7 @@ from swmmio.version_control.utils import write_inp_section
 import swmmio
 from swmmio.utils.text import get_inp_sections_details
 import os
+import re
 import tempfile
 import shutil
 
@@ -29,8 +30,13 @@ def replace_inp_section(inp_path, modified_section_header, new_data):
                 # header of the section we wish to overwrite
                 found_section = False
                 found_next_section = False
+                target_section = modified_section_header.strip().strip('[]').upper()
+                section_keys = {es.upper() for es in sections.keys()}
+                header_pattern = re.compile(r'^\s*\[([A-Za-z0-9_]+)\]\s*(?:;.*)?$')
                 for line in oldf:
-                    if modified_section_header in line:
+                    header_match = header_pattern.match(line)
+                    matched_section = header_match.group(1).upper() if header_match else None
+                    if not found_section and matched_section == target_section:
                         # write the replacement data in the new file now
                         write_inp_section(new, sections,
                                           modified_section_header,
@@ -38,7 +44,7 @@ def replace_inp_section(inp_path, modified_section_header, new_data):
 
                         found_section = True
 
-                    if (found_section and any((f"[{es}]") in line for es in sections.keys()) and modified_section_header not in line):
+                    if found_section and matched_section in section_keys and matched_section != target_section:
                         found_next_section = True
 
                     if found_next_section or not found_section:

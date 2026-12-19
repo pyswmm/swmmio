@@ -9,7 +9,7 @@ import os
 from copy import deepcopy
 pd.options.display.max_colwidth = 200
 
-problem_sections = ['[CURVES]', '[TIMESERIES]', '[RDII]', '[HYDROGRAPHS]']
+problem_sections = ['CURVES', 'TIMESERIES', 'RDII', 'HYDROGRAPHS']
 
 
 class BuildInstructions(object):
@@ -368,7 +368,6 @@ def merge_models(inp1, inp2, target='merged_model.inp'):
                 # df of baseline model section
                 basedf = dataframe_from_inp(m3.inp.path, section)
                 basedf[';'] = ';'
-                col_order = basedf.columns
                 # grab the changes to
                 changes = inp_diff.diffs[section]
 
@@ -379,10 +378,15 @@ def merge_models(inp1, inp2, target='merged_model.inp'):
 
                 # add elements
                 new_section = pd.concat([new_section, changes.altered, changes.added], axis=0, sort=False)
+                if not basedf.empty:
+                    col_order = list(basedf.columns)
+                else:
+                    col_order = [c for c in new_section.columns if c not in ('Comment', 'Origin')]
             else:
                 # section is not well understood or is problematic, just blindly copy
                 new_section = dataframe_from_inp(m3.inp.path, section)
                 new_section[';'] = ';'
+                col_order = list(new_section.columns)
                 # print ('dealing with confusing section: {}\n{}'.format(section, new_section))
 
             # print(new_section.head())
