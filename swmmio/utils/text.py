@@ -5,6 +5,7 @@ import os
 import re
 from io import StringIO
 from collections import OrderedDict, deque
+from copy import deepcopy
 
 from swmmio.defs import INFILTRATION_COLS, INP_SECTION_TAGS, SWMM5_VERSION
 from swmmio.utils.functions import format_inp_section_header
@@ -30,7 +31,7 @@ def inline_comments_in_inp(filepath, overwrite=False):
             for line in oldf:
 
                 # determine what section we are in by noting when we pass double brackets
-                if '[' and ']' in line:
+                if '[' in line and ']' in line:
                     current_section = line.strip()
 
                 if len(line.strip()) > 1:
@@ -179,7 +180,7 @@ def get_rpt_metadata(file_path):
 
     # grab the date of analysis from end of file
     with open(file_path) as f:
-        f.seek(os.path.getsize(file_path) - 500)  # jump to 500 bytes before the end of file
+        f.seek(max(0, os.path.getsize(file_path) - 500))  # jump to 500 bytes before the end of file
         for line in f:
             if "Analysis begun on" in line:
                 analysis_date = line.split("Analysis begun on:  ")[1].replace("\n", "")
@@ -256,21 +257,21 @@ def get_inp_sections_details(inp_path, include_brackets=False):
     import pandas as pd
     found_sects = OrderedDict()
 
+    inp_objects_upper = {k.upper(): v for k, v in INP_OBJECTS.items()}
+
     with open(inp_path) as f:
         txt = f.read()
-        section_dict = {
-            key: txt.find("[{}]".format(key)) for key in INP_OBJECTS.keys() 
-            if txt.find("[{}]".format(key)) >= 0
-        }
-        section_dict = sorted(section_dict, key=section_dict.get)
-        bracketed_words = re.findall(r"\[([A-Za-z0-9_]+)\]", txt)
+        bracketed_words = re.findall(
+            r"^\s*\[([A-Za-z0-9_]+)\]\s*(?:;.*)?$", txt, flags=re.MULTILINE
+        )
 
         for sect in bracketed_words:
-            sect_id = f'[{sect.upper()}]' if include_brackets else sect.upper()
-            if sect not in section_dict:
+            sect_upper = sect.upper()
+            sect_id = f'[{sect_upper}]' if include_brackets else sect_upper
+            if sect_upper not in inp_objects_upper:
                 found_sects[sect_id] = OrderedDict(columns=['blob'])
             else:
-                found_sects[sect_id] = INP_OBJECTS[sect]
+                found_sects[sect_id] = deepcopy(inp_objects_upper[sect_upper])
 
     # make necessary adjustments to columns that change based on options
     ops_cols = INP_OBJECTS['OPTIONS']['columns']
@@ -279,17 +280,16 @@ def get_inp_sections_details(inp_path, include_brackets=False):
                           sep=r'\s+', skiprows=[0], index_col=0,
                           names=ops_cols)
 
-    if 'INFILTRATION' in found_sects:
+    inf_id = '[INFILTRATION]' if include_brackets else 'INFILTRATION'
+    if inf_id in found_sects:
         # select the correct infiltration column names
         # fall back to HORTON if invalid/unset infil type
         infil_type = options['Value'].get('INFILTRATION', None)
         if pd.isna(infil_type):
             infil_type = 'HORTON'
-        infil_cols = INFILTRATION_COLS[infil_type.upper()]
-
-        inf_id = 'INFILTRATION'
-        if include_brackets:
-            inf_id = '[{}]'.format('INFILTRATION')
+        infil_cols = INFILTRATION_COLS.get(
+            str(infil_type).strip().upper(), INFILTRATION_COLS['HORTON']
+        )
 
         # overwrite the dynamic sections with proper header cols
         found_sects[inf_id]['columns'] = list(infil_cols)
@@ -321,8 +321,10 @@ def get_rpt_sections_details(rpt_path: str):
 
     # make necessary adjustments to columns that change based on swmm version
     for version in SWMM5_VERSION:
-        version_value = float(version)
-        rpt_version = float(f"{swmm_version['minor']}.{swmm_version['patch']}")
+        version_value = tuple(int(part) for part in str(version).split('.'))
+        rpt_version = (swmm_version['minor'], swmm_version['patch'])
+        if len(version_value) == 3:
+            rpt_version = (swmm_version['major'],) + rpt_version
         if rpt_version >= version_value:
             update_rpt = normalize_inp_config(SWMM5_VERSION[version]['rpt_sections'])
             rpt_headers.update(update_rpt)

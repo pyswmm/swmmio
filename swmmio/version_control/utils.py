@@ -38,14 +38,16 @@ def copy_rpts_hsf(from_dir: str, to_dir: str, search_dir: str):
         for f in files:
             if '.rpt' in f:
                 rpt_path = os.path.join(path, f)
-                to_dir = path.replace(from_dir, to_dir)
-                dest = os.path.join(to_dir, f)
+                dest_dir = path.replace(from_dir, to_dir)
+                os.makedirs(dest_dir, exist_ok=True)
+                dest = os.path.join(dest_dir, f)
                 shutil.copyfile(src=rpt_path, dst=dest)
 
             if '.hsf' in f:
                 hsf_path = os.path.join(path, f)
-                to_dir = path.replace(from_dir, to_dir)
-                dest = os.path.join(to_dir, f)
+                dest_dir = path.replace(from_dir, to_dir)
+                os.makedirs(dest_dir, exist_ok=True)
+                dest = os.path.join(dest_dir, f)
                 shutil.copyfile(src=hsf_path, dst=dest)
 
 
@@ -93,10 +95,19 @@ def write_inp_section(file_object, allheaders, sectionheader, section_data, pad_
                 formatters=objectformatter  # {'Comment':formatter}
             )
 
-        # Deliminate control string using keywords
+        # Delimit control string using keywords outside comments
         if sectionheader == '[CONTROLS]':
-            for sep in [' IF ', ' THEN ', ' PRIORITY ', ' AND ',  ' OR ', ' ELSE ']:
-                add_str = add_str.replace(sep, '\n'+sep)
+            split_lines = []
+            for line in add_str.splitlines():
+                if ';' in line:
+                    code, comment = line.split(';', 1)
+                    comment = ';' + comment
+                else:
+                    code, comment = line, ''
+                for sep in [' IF ', ' THEN ', ' PRIORITY ', ' AND ', ' OR ', ' ELSE ']:
+                    code = code.replace(sep, '\n' + sep)
+                split_lines.append(code + comment)
+            add_str = '\n'.join(split_lines)
 
         # write the dataframe as a string
         f.write(add_str + '\n\n')

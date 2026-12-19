@@ -61,7 +61,14 @@ def model_to_networkx(model, drop_cycles=True):
         cycles = list(nx.simple_cycles(G))
         if len(cycles) > 0:
             warnings.warn(f'cycles detected and removed: {cycles}')
-            G.remove_edges_from(cycles)
+            edges_to_remove = list(dict.fromkeys(
+                (u, v, k)
+                for cycle in cycles
+                for u, v in zip(cycle, cycle[1:] + cycle[:1])
+                if G.has_edge(u, v)
+                for k in G[u][v]
+            ))
+            G.remove_edges_from(edges_to_remove)
 
     G.graph['crs'] = model.crs
     return G
@@ -69,6 +76,9 @@ def model_to_networkx(model, drop_cycles=True):
 
 def find_invalid_links(inp, node_ids=None, link_type='conduits', drop=False):
     elems = getattr(inp, link_type)
+    if elems.empty or 'InletNode' not in elems.columns or 'OutletNode' not in elems.columns:
+        return []
+    node_ids = [] if node_ids is None else node_ids
     invalids = elems.index[~(elems.InletNode.isin(node_ids) & elems.OutletNode.isin(node_ids))]
     if drop:
         df = elems.loc[elems.InletNode.isin(node_ids) & elems.OutletNode.isin(node_ids)]
